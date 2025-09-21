@@ -18,7 +18,7 @@ export default function TeacherDashboard() {
   const [students, setStudents] = useState<Progress[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editedScore, setEditedScore] = useState<number | null>(null);
+  const [editedScore, setEditedScore] = useState<number | "">("");
   const [editedRemarks, setEditedRemarks] = useState<string>("");
   const [search, setSearch] = useState("");
 
@@ -54,37 +54,36 @@ export default function TeacherDashboard() {
 
   const saveChanges = async (student: Progress) => {
     try {
+      const scoreToSave = editedScore === "" ? 0 : editedScore;
+
       const { error } = await supabase
         .from("progress")
-        .update({ score: editedScore, remarks: editedRemarks })
+        .update({ score: scoreToSave, remarks: editedRemarks })
         .eq("id", student.id);
 
       if (error) throw error;
 
-      // Call Edge Function to update class average
       await fetch("/api/calculate-class-average", {
         method: "POST",
         body: JSON.stringify({ classroom_id: student.classroom_id }),
       });
 
       setEditingId(null);
+      setEditedScore("");
+      setEditedRemarks("");
       fetchProgress();
     } catch (err) {
       console.error("Error saving changes:", err);
     }
   };
 
-  // Filter students by search
   const filteredStudents = students.filter((s) =>
     s.student_name.toLowerCase().includes(search.toLowerCase())
   );
 
-  // Analytics
   const avgScore =
     students.length > 0
-      ? Math.round(
-          students.reduce((sum, s) => sum + s.score, 0) / students.length
-        )
+      ? Math.round(students.reduce((sum, s) => sum + s.score, 0) / students.length)
       : 0;
   const maxScore =
     students.length > 0 ? Math.max(...students.map((s) => s.score)) : 0;
@@ -105,12 +104,19 @@ export default function TeacherDashboard() {
       </div>
 
       {/* Search */}
-      <input
-        placeholder="Search student"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        className="border p-2 mb-4 w-full"
-      />
+      <div className="mb-4">
+        <label htmlFor="search" className="sr-only">
+          Search student
+        </label>
+        <input
+          id="search"
+          type="text"
+          placeholder="Search student"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="border p-2 w-full"
+        />
+      </div>
 
       <table className="table-auto border-collapse border border-gray-300 w-full">
         <thead>
@@ -135,24 +141,40 @@ export default function TeacherDashboard() {
                   style={{ color: s.score < 40 ? "red" : "black" }}
                 >
                   {editingId === s.id ? (
-                    <input
-                      type="number"
-                      value={editedScore || 0}
-                      onChange={(e) => setEditedScore(Number(e.target.value))}
-                      className="border p-1 w-16"
-                    />
+                    <>
+                      <label htmlFor={`score-${s.id}`} className="sr-only">
+                        Score for {s.student_name}
+                      </label>
+                      <input
+                        id={`score-${s.id}`}
+                        type="number"
+                        value={editedScore}
+                        onChange={(e) =>
+                          setEditedScore(
+                            e.target.value === "" ? "" : Number(e.target.value)
+                          )
+                        }
+                        className="border p-1 w-16"
+                      />
+                    </>
                   ) : (
                     s.score
                   )}
                 </td>
                 <td className="border p-2">
                   {editingId === s.id ? (
-                    <input
-                      type="text"
-                      value={editedRemarks}
-                      onChange={(e) => setEditedRemarks(e.target.value)}
-                      className="border p-1 w-full"
-                    />
+                    <>
+                      <label htmlFor={`remarks-${s.id}`} className="sr-only">
+                        Remarks for {s.student_name}
+                      </label>
+                      <input
+                        id={`remarks-${s.id}`}
+                        type="text"
+                        value={editedRemarks}
+                        onChange={(e) => setEditedRemarks(e.target.value)}
+                        className="border p-1 w-full"
+                      />
+                    </>
                   ) : (
                     s.remarks
                   )}
